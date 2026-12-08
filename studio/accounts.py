@@ -24,7 +24,8 @@ _states: dict = {}   # one-time values for the connect redirects: state -> (user
 
 SECRET_KEYS = ("discord_webhook", "telegram_token")
 SETTING_DEFAULTS = {"discord_webhook": "", "telegram_token": "", "telegram_chat": "", "paused": False,
-                    "digest_hour": 8, "last_digest": "", "tour_done": False, "os_seen": False, "rated": False, "day_limit": 3}
+                    "digest_hour": 8, "last_digest": "", "tour_done": False, "os_seen": False, "rated": False, "day_limit": 3,
+                    "global_autopost": {"on": False, "accounts": [], "min_score": 75, "gap_min": 60, "cap": 6}}
 
 YT_SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
 IG = "https://graph.instagram.com"
@@ -271,11 +272,41 @@ def settings() -> dict:
     return dict(_settings_mem[u])
 
 
+def _clean_global_autopost(value: dict) -> dict:
+    """Validate the account-wide auto-publisher and reject stale or unsupported account IDs."""
+    if not isinstance(value, dict):
+        raise ValueError("Global auto-publishing settings must be an object.")
+    raw = value.get("accounts", [])
+    if not isinstance(raw, list):
+        raise ValueError("Choose connected YouTube or Instagram accounts.")
+    ids = list(dict.fromkeys(str(x)[:40] for x in raw if x))[:20]
+    connected = {a["id"]: a for a in _all()}
+    for aid in ids:
+        acc = connected.get(aid)
+        if not acc:
+            raise ValueError("A selected social account is no longer connected. Refresh and choose it again.")
+        if acc["platform"] not in ("youtube", "instagram"):
+            raise ValueError("Global auto-publishing supports YouTube and Instagram only.")
+    def number(key, low, high, default):
+        try:
+            return max(low, min(high, int(float(value.get(key, default)))))
+        except (TypeError, ValueError):
+            return default
+    enabled = bool(value.get("on"))
+    if enabled and not ids:
+        raise ValueError("Connect and select at least one YouTube or Instagram account before enabling auto-publishing.")
+    return {"on": enabled, "accounts": ids, "min_score": number("min_score", 0, 100, 75),
+            "gap_min": number("gap_min", 0, 10080, 60), "cap": number("cap", 1, 50, 6)}
+
+
 def save_settings(patch: dict) -> dict:
     with _lock:
         s = settings()
         for k, v in patch.items():
             if k not in SETTING_DEFAULTS:
+                continue
+            if k == "global_autopost":
+                s[k] = _clean_global_autopost(v)
                 continue
             if k in ("paused", "tour_done", "os_seen", "rated"):
                 v = bool(v)
