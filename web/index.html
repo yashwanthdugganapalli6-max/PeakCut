@@ -6041,6 +6041,19 @@ async function drawSettings() {
           ${card("instagram", "Instagram", ig, "linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)", "Post clips as Reels. Needs a Creator or Business account.")}
           ${card("tiktok", "TikTok", tt, "#000", "Post clips straight to your TikTok.")}
         </div></section>`;
+      const gs = (await api("/api/settings")).global_autopost || {on:false, accounts:[], min_score:75, gap_min:60, cap:6};
+      const eligible = conn.filter(a => ["youtube", "instagram"].includes(a.platform));
+      body.insertAdjacentHTML("beforeend", `<section class="set-sec"><h2>Global auto-publishing</h2>
+        <p class="help">Automatically queue every newly completed clip to your selected YouTube channels and Instagram accounts. This is the default for creators that do not have their own auto-post enabled. Campaign and creator rules still take priority.</p>
+        ${eligible.length ? `<div class="fields">
+          <label class="sw span"><input id="global_post_on" type="checkbox" ${gs.on ? "checked" : ""}><span>Enable global auto-publishing<small>New finished clips are queued automatically. You can pause all posting from the Overview or Schedule page.</small></span></label>
+          <div class="f span"><b>Publish to</b><div class="apps">${eligible.map(a => `<label class="sch-acc"><input type="checkbox" data-global-account value="${esc(a.id)}" ${gs.accounts.includes(a.id) ? "checked" : ""}>${esc(a.platform === "youtube" ? "YouTube" : "Instagram")} · ${esc(a.name)}</label>`).join("")}</div></div>
+          <label class="f">Minimum clip score<input id="global_post_score" type="number" min="0" max="100" value="${gs.min_score}"></label>
+          <label class="f">Minutes between posts<input id="global_post_gap" type="number" min="0" max="10080" value="${gs.gap_min}"></label>
+          <label class="f">Daily limit per account<input id="global_post_cap" type="number" min="1" max="50" value="${gs.cap}"></label>
+        </div><div class="row" style="margin-top:14px"><button class="btn primary" data-act="globalsave">Save auto-publishing</button></div>`
+        : `<div class="note"><span>Connect at least one YouTube or Instagram account above to configure global auto-publishing.</span></div>`}
+      </section>`);
     }
   } catch (e) { body.innerHTML = `<div class="set-load">${esc(e.message)}</div>`; }
 }
@@ -6774,6 +6787,15 @@ document.addEventListener("click", async e => {
     }
     if (a === "pause") { await send("/api/settings", {paused:!S.overview.paused}, "PUT"); return loadOverview(); }
     if (a === "pcancel" || a === "pretry") { await api(`/api/posts/${d.id}/${a === "pcancel" ? "cancel" : "retry"}`, {method:"POST"}); return S.view === "schedule" ? loadSchedule() : loadOverview(); }
+    if (a === "globalsave") {
+      const payload = {on: $("#global_post_on")?.checked || false,
+        accounts: $("[data-global-account]:checked").map(x => x.value),
+        min_score: Number($("#global_post_score")?.value ?? 75),
+        gap_min: Number($("#global_post_gap")?.value ?? 60),
+        cap: Number($("#global_post_cap")?.value ?? 6)};
+      await send("/api/settings", {global_autopost: payload}, "PUT");
+      toast("Global auto-publishing settings saved", "ok"); return drawSettings();
+    }
     if (a === "ssave") { await saveSettings(); toast("Saved", "ok"); return drawSettings(); }
     if (a === "plansave") {
       const p = {}; $$("#sform [data-plan]").forEach(i => { (p[i.dataset.plan] ??= {})[i.dataset.f] = Number(i.value); });
