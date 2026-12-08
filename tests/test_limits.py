@@ -7,8 +7,12 @@ for k in ("PEAKCUT_MAX_LIVE_PER_USER", "PEAKCUT_MAX_JOBS_PER_USER", "PEAKCUT_MAX
     os.environ.pop(k, None)
 os.environ.update(DATABASE_URL="", PEAKCUT_MAX_LIVE="20")
 sys.path.insert(0, ".")
-from studio import auth, config, creators, ctx, db, live, load
+from studio import auth, config, creators, ctx, db, live, load, tools, transcribe
 db.init()
+# This test checks account limits, not whether CI has downloaded the speech model or FFmpeg.
+# Keep the live-session setup deterministic and independent of machine-local tools.
+transcribe.model_ready = lambda: True
+tools.missing = lambda: False
 fails = []
 def check(n, got, want=True):
     ok = want(got) if callable(want) else got == want
