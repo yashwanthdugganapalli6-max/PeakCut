@@ -82,6 +82,7 @@ def main() -> int:
                 ("deleting keeps what was not asked for; a stopped stream is skipped", ["tests/test_keep_on_delete.py"]),
                 ("content schedule: by day, moved, posted now, owner only", ["tests/test_schedule.py"]),
                 ("a campaign posts its clips by itself: score, gap, daily limit", ["tests/test_campaign_autopost.py"]),
+                ("global auto-publishing: all creators, selected accounts, score and duplicate safety", ["tests/test_global_autopost.py"]),
                 ("templates: ready-made and own, picked per video or streamer, old looks kept", ["tests/test_templates.py"]),
                 ("podcast split screen: two people stacked, one full, switching with the camera", ["tests/test_split.py"]),
                 ("Twitch ads are left out of recordings", ["tests/test_adskip.py"]),

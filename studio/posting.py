@@ -137,13 +137,25 @@ def on_clip_ready(job, clip):
             creators.log(job["creator"], f"{e['name']}: queued for {len(made)} account(s): {clip.get('title') or clip.get('hook')}")
         return
     c = creators.get(job["creator"])
-    if not c or not c["autopost"] or not c["accounts"]:
+    if c and c["autopost"] and c["accounts"]:
+        if clip.get("score", 0) < c["post_min_score"]:
+            return  # a creator-level rule is an explicit override
+        made = enqueue(job, clip, c["accounts"])
+        if made:
+            creators.log(c["id"], f"Queued for {len(made)} account(s): {clip.get('title') or clip.get('hook')}")
         return
-    if clip.get("score", 0) < c["post_min_score"]:
-        return  # includes hand-made clips (score 0): those wait for you to press Post
-    made = enqueue(job, clip, c["accounts"])
-    if made:
-        creators.log(c["id"], f"Queued for {len(made)} account(s): {clip.get('title') or clip.get('hook')}")
+    # The account-wide switch is the fallback for every creator without its own auto-post enabled.
+    # Campaign settings above remain the highest-priority override.
+    global_post = accounts.settings().get("global_autopost") or {}
+    if not global_post.get("on") or not global_post.get("accounts"):
+        return
+    if clip.get("score", 0) < global_post.get("min_score", 75):
+        return
+    connected = {a["id"] for a in accounts.list_accounts()}
+    targets = [aid for aid in global_post["accounts"] if aid in connected]
+    made = enqueue(job, clip, targets, gap_min=global_post.get("gap_min", 60), cap=global_post.get("cap", 6))
+    if made and job.get("creator"):
+        creators.log(job["creator"], f"Global auto-publish queued for {len(made)} account(s): {clip.get('title') or clip.get('hook')}")
 
 
 def _caption(clip, creator):
