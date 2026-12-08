@@ -1,0 +1,15 @@
+studio/
+tests/
+tools/
+deploy/
+.github/
+*.py
+requirements.txt
+Dockerfile
+docker-compose.yml
+.env.example
+AGENTS.md
+DEPLOY.md
+GAMING.md
+README.md
+TRADEMARKS.md
